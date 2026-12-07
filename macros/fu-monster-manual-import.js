@@ -24,11 +24,11 @@
 // Actions and Conditions use comma-separated format.
 // A single paste may contain several entries; each new "Name (DR):" line starts a new threat.
 
-const FU_MM_LABELS = ["Name (DR)", "Hits", "Drive", "Tags", "Actions", "Conditions", "Problems", "Description", "Setting"];
+const FU_MM_LABELS = ["Name (DR)", "Hits", "Drive", "Tags", "Actions", "Conditions", "Notes", "Problems", "Description", "Setting"];
 
 /** Match a line that begins one of the labelled fields, e.g. "Tags:" → "Tags". */
 function fuMmMatchLabel(line) {
-  const m = line.match(/^\s*(Name\s*\(DR\)|Hits|Drive|Tags|Actions|Conditions|Problems|Description|Setting)\s*:(.*)$/i);
+  const m = line.match(/^\s*(Name\s*\(DR\)|Hits|Drive|Tags|Actions|Conditions|Notes|Problems|Description|Setting)\s*:(.*)$/i);
   if (!m) return null;
   const raw = m[1].replace(/\s+/g, " ").trim().toLowerCase();
   const canonical = FU_MM_LABELS.find(l => l.toLowerCase() === raw) || m[1];
@@ -125,7 +125,12 @@ function parseEntry(entryText) {
 
   const setting = (fields["Setting"] || "").trim();
 
-  return { name, dr, hits, isBoss, drive, tags, actions, conditions, problems, description, setting };
+  const notesRaw = (fields["Notes"] || "").trim();
+  const notes = notesRaw
+    ? notesRaw.split(/\n/).map(l => l.trim()).filter(l => l).map(l => `<p>${l.replace(/^[-*]\s*/, "")}</p>`).join("")
+    : "";
+
+  return { name, dr, hits, isBoss, drive, tags, actions, conditions, problems, description, setting, notes };
 }
 
 async function importMonsterManualEntries(rawText) {
@@ -162,7 +167,7 @@ async function importMonsterManualEntries(rawText) {
           problems: data.problems,
           description: data.description,
           setting: data.setting,
-          notes: ""
+          notes: data.notes
         }
       });
       created++;
