@@ -8,7 +8,7 @@ import { FUTieSheet } from "./sheets/tie-sheet.mjs";
 import { FUActor } from "./documents/actor.mjs";
 import { registerSettings } from "./helpers/settings.mjs";
 import { PressureTracker } from "./apps/pressure-tracker.mjs";
-import { FURollDialog, promptALittleLuck } from "./apps/roll-dialog.mjs";
+import { FURollDialog, promptALittleLuck, resolveCheck } from "./apps/roll-dialog.mjs";
 import { ActionRoller } from "./apps/action-roller.mjs";
 import { GMActionRoller } from "./apps/gm-action-roller.mjs";
 import { FUCharacterCreationDialog } from "./apps/character-creation-dialog.mjs";
@@ -90,7 +90,8 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
       action: flags.action,
       danger: flags.danger,
       flavor: flags.flavor || "",
-      breakdown: flags.breakdown || null
+      breakdown: flags.breakdown || null,
+      mastery: !!flags.mastery
     });
   });
 
@@ -127,54 +128,20 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
     const actionResults = result.action;
     const dangerResults = result.danger;
 
-    const actionRolls = actionResults.map(v => ({ value: v, cancelled: false }));
-    const dangerRolls = dangerResults.map(v => ({ value: v, cancelled: false }));
-
-    for (const dd of dangerRolls) {
-      const matchIdx = actionRolls.findIndex(ar => !ar.cancelled && ar.value === dd.value);
-      if (matchIdx !== -1) {
-        actionRolls[matchIdx].cancelled = true;
-        dd.cancelled = true;
-      }
-    }
-
-    const remaining = actionRolls.filter(a => !a.cancelled).map(a => a.value);
-    let outcome, oracleLabel, boons = 0, botch = false;
-
-    if (remaining.length === 0) {
-      botch = true;
-      outcome = 0;
-      oracleLabel = game.i18n.localize("FU.Oracle.Botch");
-    } else {
-      const onlyOnes = remaining.every(v => v === 1);
-      if (onlyOnes) {
-        botch = true;
-        outcome = 0;
-        oracleLabel = game.i18n.localize("FU.Oracle.Botch");
-      } else {
-        const mode = game.settings.get("freeform-universal", "oracleMode") ?? "four";
-        const highest = Math.max(...remaining);
-        outcome = highest;
-        if (mode === "six") {
-          const SIX = { 6: "FU.Oracle.YesAnd", 5: "FU.Oracle.Yes", 4: "FU.Oracle.YesBut", 3: "FU.Oracle.NoBut", 2: "FU.Oracle.No", 1: "FU.Oracle.NoAnd" };
-          oracleLabel = game.i18n.localize(SIX[highest] ?? "FU.Oracle.NoAnd");
-        } else {
-          if (highest === 6) oracleLabel = game.i18n.localize("FU.Oracle.Complete");
-          else if (highest >= 4) oracleLabel = game.i18n.localize("FU.Oracle.Partial");
-          else oracleLabel = game.i18n.localize("FU.Oracle.Failure");
-        }
-        if (highest === 6) {
-          const sixes = remaining.filter(v => v === 6).length;
-          boons = Math.max(0, sixes - 1);
-        }
-      }
-    }
+    const { actionRolls, dangerRolls, remaining, botch, outcome, oracleLabel, boons } =
+      resolveCheck(actionResults, dangerResults);
 
     const fullBreakdown = Array.isArray(flags.breakdown) ? flags.breakdown.slice() : [];
     fullBreakdown.push({
       label: game.i18n.localize("FU.AR.ALittleLuck"),
       items: [game.i18n.format("FU.AR.ALittleLuckSpent", { n: result.spent })]
     });
+    if (flags.masteryReroll) {
+      fullBreakdown.push({
+        label: game.i18n.localize("FU.Mastery.Label"),
+        items: [game.i18n.format("FU.Mastery.Line", { from: flags.masteryReroll.from, to: flags.masteryReroll.to })]
+      });
+    }
 
     const isOwner = actor ? (game.user.isGM || actor.isOwner) : game.user.isGM;
 
@@ -202,7 +169,9 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
       flavor: flags.flavor || "",
       breakdown: fullBreakdown,
       actionResults,
-      dangerResults
+      dangerResults,
+      mastery: !!flags.mastery,
+      masteryReroll: flags.masteryReroll ?? null
     };
 
     await ChatMessage.create({
@@ -364,7 +333,7 @@ async function populateRulesReference() {
     <tr><td>3</td><td>No, but… — fail, but something softens it</td></tr>
     <tr><td>2</td><td>No — fail</td></tr>
     <tr><td>1</td><td>No, and… — fail and things get worse</td></tr>
-    <tr><td>Botch</td><td>Terrible consequences</td></tr>
+    <tr><td>Botch</td><td>Every Action Die cancelled. No, and, and… — a hard consequence from the Botch list</td></tr>
   </tbody>
 </table>
 

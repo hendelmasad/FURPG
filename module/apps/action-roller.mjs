@@ -61,7 +61,8 @@ export class ActionRoller extends Application {
         .map(i => ({ id: i.id, name: i.name || "", checked: false })),
       danger: 0,
       favorable: 0,
-      dramaSpent: 0
+      dramaSpent: 0,
+      mastery: false
     };
   }
 
@@ -118,6 +119,7 @@ export class ActionRoller extends Application {
       conditions: simpleList(this.state.conditions, "FU.AR.UnnamedCondition"),
       danger: this.state.danger,
       favorable: this.state.favorable,
+      mastery: this.state.mastery,
       actionCount: pool.action,
       dangerCount: pool.danger,
       dramaCurrent: drama,
@@ -168,6 +170,7 @@ export class ActionRoller extends Application {
     html.find("[data-ar='condition']").on("change", ev => this._onSimpleToggle(ev, "conditions", html));
     html.find("[data-ar='danger-mod']").on("input change", ev => this._onModChange(ev, "danger", html));
     html.find("[data-ar='favorable-mod']").on("input change", ev => this._onModChange(ev, "favorable", html));
+    html.find("[data-ar='mastery']").on("change", ev => { this.state.mastery = ev.currentTarget.checked; });
     html.find("[data-ar='roll']").on("click", () => this._executeRoll());
   }
 
@@ -327,7 +330,7 @@ export class ActionRoller extends Application {
     if (game.user.isGM) {
       this._rollExecuted = true;
       await this.close();
-      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown });
+      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery });
       return;
     }
 
@@ -339,7 +342,7 @@ export class ActionRoller extends Application {
       ui.notifications.warn(game.i18n.localize("FU.AR.NoGMOnline"));
       this._rollExecuted = true;
       await this.close();
-      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown });
+      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery });
       return;
     }
 
@@ -352,6 +355,7 @@ export class ActionRoller extends Application {
       action,
       danger,
       breakdown,
+      mastery: this.state.mastery,
       // Full selection state so the GM review window can pre-populate.
       rollerState: foundry.utils.deepClone(this.state),
       targetGMId: activeGM.id

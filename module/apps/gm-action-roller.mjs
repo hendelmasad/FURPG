@@ -79,6 +79,7 @@ export class GMActionRoller extends ActionRoller {
     applySimple(rs.injuries, this.state.injuries);
     applySimple(rs.conditions, this.state.conditions);
 
+    this.state.mastery = !!(requestData.mastery ?? rs.mastery);
     this.state.danger = Math.max(0, Number(rs.danger) || 0);
     this.state.favorable = Math.max(0, Number(rs.favorable) || 0);
 
@@ -121,7 +122,7 @@ export class GMActionRoller extends ActionRoller {
     const { action, danger } = this._computePool();
     const breakdown = this._buildBreakdown();
     this._resolved = true;
-    FURollSocket.confirmFinalPool(this._requestData, { action, danger, breakdown });
+    FURollSocket.confirmFinalPool(this._requestData, { action, danger, breakdown, mastery: this.state.mastery });
     await this.close();
   }
 

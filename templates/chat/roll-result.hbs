@@ -16,7 +16,7 @@
       <div class="fu-pool-label">{{localize "FU.ActionDice"}}</div>
       <div class="fu-dice">
         {{#each actionRolls as |d|}}
-          <span class="fu-die fu-action-die{{#if d.cancelled}} cancelled{{/if}} face-{{d.value}}">{{d.value}}</span>
+          <span class="fu-die fu-action-die{{#if d.cancelled}} cancelled{{/if}}{{#if d.rerolled}} rerolled{{/if}} face-{{d.value}}"{{#if d.rerolled}} title="Mastery re-roll (was {{d.was}})"{{/if}}>{{d.value}}</span>
         {{/each}}
       </div>
     </div>

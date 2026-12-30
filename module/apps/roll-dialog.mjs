@@ -1,33 +1,52 @@
 import { PressureTracker } from "./pressure-tracker.mjs";
 
-// FU 2e six-outcome Oracle
-const ORACLE_SIX = {
-  6: { key: "yesAnd", label: "FU.Oracle.YesAnd" },
-  5: { key: "yes",    label: "FU.Oracle.Yes" },
-  4: { key: "yesBut", label: "FU.Oracle.YesBut" },
-  3: { key: "noBut",  label: "FU.Oracle.NoBut" },
-  2: { key: "no",     label: "FU.Oracle.No" },
-  1: { key: "noAnd",  label: "FU.Oracle.NoAnd" }
+// FU 2e six-outcome Oracle (the only Oracle: Changelog #27 + the table's decision to
+// settle on six outcomes; the Action Tales four-band variant is no longer in the code).
+const ORACLE = {
+  6: "FU.Oracle.YesAnd",
+  5: "FU.Oracle.Yes",
+  4: "FU.Oracle.YesBut",
+  3: "FU.Oracle.NoBut",
+  2: "FU.Oracle.No",
+  1: "FU.Oracle.NoAnd"
 };
 
-// Action Tales four-band Oracle
-function getFourBandResult(highest) {
-  if (highest === 6) return { key: "complete", label: "FU.Oracle.Complete" };
-  if (highest >= 4)  return { key: "partial",  label: "FU.Oracle.Partial" };
-  return               { key: "failure",  label: "FU.Oracle.Failure" };
-}
-
 /**
- * Returns the Oracle result for the given highest remaining Action Die,
- * branching on the "oracleMode" world setting ("six" or "four").
- * Defaults to "four" if the setting is somehow unavailable.
+ * The one place a Check is resolved. Each Danger Die cancels one Action Die showing
+ * the same face; the highest remaining Action Die is the result; every extra 6 among
+ * the remaining dice is a Boon. A Botch happens ONLY when every Action Die is
+ * cancelled: it counts as a 1 and never has Boons. A lone surviving 1 is a plain
+ * "No, and...".
+ *
+ * Used by FURollDialog.execute() and the A Little Luck handler so the rules cannot
+ * drift apart.
  */
-function getOracleResult(highest) {
-  const mode = game.settings.get("freeform-universal", "oracleMode") ?? "four";
-  if (mode === "six") {
-    return ORACLE_SIX[highest];
+export function resolveCheck(actionValues, dangerValues) {
+  const actionRolls = actionValues.map(v => ({ value: v, cancelled: false }));
+  const dangerRolls = dangerValues.map(v => ({ value: v, cancelled: false }));
+
+  for (const dd of dangerRolls) {
+    const matchIdx = actionRolls.findIndex(ar => !ar.cancelled && ar.value === dd.value);
+    if (matchIdx !== -1) {
+      actionRolls[matchIdx].cancelled = true;
+      dd.cancelled = true;
+    }
   }
-  return getFourBandResult(highest);
+
+  const remaining = actionRolls.filter(a => !a.cancelled).map(a => a.value);
+  let outcome = 0, oracleLabel, boons = 0, botch = false;
+
+  if (remaining.length === 0) {
+    botch = true;
+    oracleLabel = game.i18n.localize("FU.Oracle.Botch");
+  } else {
+    const highest = Math.max(...remaining);
+    outcome = highest;
+    oracleLabel = game.i18n.localize(ORACLE[highest]);
+    if (highest === 6) boons = Math.max(0, remaining.filter(v => v === 6).length - 1);
+  }
+
+  return { actionRolls, dangerRolls, remaining, botch, outcome, oracleLabel, boons };
 }
 
 /**
@@ -112,6 +131,57 @@ export function promptALittleLuck({ actionValues, dangerValues, budget }) {
   });
 }
 
+/**
+ * Roll with Mastery — after the pool is rolled and BEFORE Danger Dice cancel
+ * anything, the player may re-roll one Action Die and must keep the new result.
+ * Resolves to the index of the chosen Action Die, or null to keep the roll as is.
+ * The lowest Action Die is pre-selected as a sensible default.
+ */
+export function promptMasteryReroll({ actionValues, dangerValues }) {
+  return new Promise(resolve => {
+    let selected = actionValues.indexOf(Math.min(...actionValues));
+    let done = false;
+    const finish = v => { if (done) return; done = true; resolve(v); };
+
+    const content = `
+      <div class="fu-mastery-dialog">
+        <p class="fu-luck-hint">${game.i18n.localize("FU.Mastery.Hint")}</p>
+        <p class="fu-luck-pool-label">${game.i18n.localize("FU.ActionDice")}</p>
+        <div class="fu-mastery-dice">
+          ${actionValues.map((v, i) => `<button type="button" class="fu-mastery-die${i === selected ? " selected" : ""}" data-idx="${i}">${v}</button>`).join("")}
+        </div>
+        <p class="fu-luck-pool-label">${game.i18n.localize("FU.DangerDice")}</p>
+        <div class="fu-mastery-dice">
+          ${dangerValues.length ? dangerValues.map(v => `<span class="fu-die fu-danger-die face-${v}">${v}</span>`).join("") : `<p class="ar-empty">—</p>`}
+        </div>
+      </div>`;
+
+    new Dialog({
+      title: game.i18n.localize("FU.Mastery.Title"),
+      content,
+      buttons: {
+        reroll: {
+          label: game.i18n.localize("FU.Mastery.Reroll"),
+          callback: () => finish(selected)
+        },
+        keep: {
+          label: game.i18n.localize("FU.Mastery.Keep"),
+          callback: () => finish(null)
+        }
+      },
+      default: "reroll",
+      render: html => {
+        html.find(".fu-mastery-die").on("click", ev => {
+          selected = Number(ev.currentTarget.dataset.idx);
+          html.find(".fu-mastery-die").removeClass("selected");
+          ev.currentTarget.classList.add("selected");
+        });
+      },
+      close: () => finish(null)
+    }).render(true);
+  });
+}
+
 export class FURollDialog extends Dialog {
   static open({ actor = null, action = 1, danger = 0 } = {}) {
     const content = `
@@ -162,7 +232,7 @@ export class FURollDialog extends Dialog {
     }
   }
 
-  static async execute({ actor = null, action = 1, danger = 0, flavor = "", breakdown = null }) {
+  static async execute({ actor = null, action = 1, danger = 0, flavor = "", breakdown = null, mastery = false }) {
     // Two separate Roll objects so Dice So Nice can colour Action vs Danger dice distinctly.
     const actionRoll = new Roll(`${action}d6`);
     await actionRoll.evaluate({ async: true });
@@ -176,45 +246,41 @@ export class FURollDialog extends Dialog {
     const actionResults = actionRoll.dice[0].results.map(r => r.result);
     const dangerResults = dangerRoll ? dangerRoll.dice[0].results.map(r => r.result) : [];
 
-    const actionRolls = actionResults.map(v => ({ value: v, cancelled: false }));
-    const dangerRolls = dangerResults.map(v => ({ value: v, cancelled: false }));
+    // Dice So Nice availability (needed early: with Mastery the original throw is
+    // animated BEFORE the player is asked which Action Die to re-roll).
+    const dsnActive = !!game.modules.get("dice-so-nice")?.active && !!game.dice3d;
+    let dsnShown = false;
+    let masteryInfo = null;
 
-    // Each danger die cancels one action die of the same face value
-    for (const dd of dangerRolls) {
-      const matchIdx = actionRolls.findIndex(ar => !ar.cancelled && ar.value === dd.value);
-      if (matchIdx !== -1) {
-        actionRolls[matchIdx].cancelled = true;
-        dd.cancelled = true;
+    if (mastery) {
+      if (dsnActive) {
+        FURollDialog._applyColorset(actionRoll, "fu-action");
+        if (dangerRoll) FURollDialog._applyColorset(dangerRoll, "fu-danger");
+        const shows = [game.dice3d.showForRoll(actionRoll, game.user, true)];
+        if (dangerRoll) shows.push(game.dice3d.showForRoll(dangerRoll, game.user, true));
+        await Promise.all(shows);
+        dsnShown = true;
+      }
+      const pick = await promptMasteryReroll({ actionValues: actionResults, dangerValues: dangerResults });
+      if (pick !== null && pick !== undefined && actionResults[pick] !== undefined) {
+        const reroll = new Roll("1d6");
+        await reroll.evaluate({ async: true });
+        const was = actionResults[pick];
+        const now = reroll.dice[0].results[0].result;
+        actionResults[pick] = now;
+        masteryInfo = { index: pick, from: was, to: now };
+        if (dsnActive) {
+          FURollDialog._applyColorset(reroll, "fu-action");
+          await game.dice3d.showForRoll(reroll, game.user, true);
+        }
       }
     }
 
-    const remaining = actionRolls.filter(a => !a.cancelled).map(a => a.value);
-    let outcome, oracleLabel, boons = 0, botch = false;
-
-    if (remaining.length === 0) {
-      // All action dice cancelled — Botch (same in both Oracle modes)
-      botch = true;
-      outcome = 0;
-      oracleLabel = game.i18n.localize("FU.Oracle.Botch");
-    } else {
-      const onlyOnes = remaining.every(v => v === 1);
-      if (onlyOnes) {
-        // Only 1s remaining — Botch (same in both Oracle modes)
-        botch = true;
-        outcome = 0;
-        oracleLabel = game.i18n.localize("FU.Oracle.Botch");
-      } else {
-        const highest = Math.max(...remaining);
-        outcome = highest;
-        const oracle = getOracleResult(highest);
-        oracleLabel = game.i18n.localize(oracle.label);
-        // Boons: each extra 6 beyond the first. Core FU 2e mechanic (p.25),
-        // applies identically regardless of Oracle mode.
-        if (highest === 6) {
-          const sixes = remaining.filter(v => v === 6).length;
-          boons = Math.max(0, sixes - 1);
-        }
-      }
+    const { actionRolls, dangerRolls, remaining, botch, outcome, oracleLabel, boons } =
+      resolveCheck(actionResults, dangerResults);
+    if (masteryInfo) {
+      actionRolls[masteryInfo.index].rerolled = true;
+      actionRolls[masteryInfo.index].was = masteryInfo.from;
     }
 
     // Pressure auto-increment: count uncancelled danger dice showing 6
@@ -225,6 +291,15 @@ export class FURollDialog extends Dialog {
     }
 
     const fullBreakdown = Array.isArray(breakdown) ? breakdown.slice() : [];
+    // Display copy: adds the Mastery line to the card without polluting the
+    // breakdown stored in flags (Do-over would otherwise duplicate it).
+    const displayBreakdown = fullBreakdown.slice();
+    if (masteryInfo) {
+      displayBreakdown.push({
+        label: game.i18n.localize("FU.Mastery.Label"),
+        items: [game.i18n.format("FU.Mastery.Line", { from: masteryInfo.from, to: masteryInfo.to })]
+      });
+    }
 
     // Determine if the current user can spend Drama Points on this roll:
     // - GMs can always see the buttons
@@ -243,7 +318,7 @@ export class FURollDialog extends Dialog {
       oracleLabel,
       boons,
       hasBoons: boons > 0,
-      breakdown: fullBreakdown.length ? fullBreakdown : null,
+      breakdown: displayBreakdown.length ? displayBreakdown : null,
       actionTotal: action,
       dangerTotal: danger,
       canSpend: isOwner
@@ -252,8 +327,7 @@ export class FURollDialog extends Dialog {
     // Dice So Nice: show each pool with its own colorset. Note the dice shown here
     // reflect the ORIGINAL roll, not luck-adjusted values — DSN animates the physical
     // throw, while the breakdown/oracle above reflect the final adjusted result.
-    const dsnActive = !!game.modules.get("dice-so-nice")?.active && !!game.dice3d;
-    if (dsnActive) {
+    if (dsnActive && !dsnShown) {
       const registry = game.dice3d.exports?.COLORSETS ?? {};
       const haveAction = "fu-action" in registry;
       const haveDanger = "fu-danger" in registry;
@@ -287,7 +361,10 @@ export class FURollDialog extends Dialog {
       breakdown: fullBreakdown.length ? fullBreakdown : null,
       // Raw (pre-cancellation) results so A Little Luck can nudge them
       actionResults,
-      dangerResults
+      dangerResults,
+      // Mastery: re-run on Do-over; the re-roll record lets A Little Luck's card keep the line
+      mastery: !!mastery,
+      masteryReroll: masteryInfo
     };
 
     const chatData = {

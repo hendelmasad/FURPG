@@ -64,7 +64,7 @@ export class FURollSocket {
    * Send a built pool to a GM for confirmation and show the waiting indicator.
    * Called from ActionRoller._executeRoll() once a target GM has been resolved.
    */
-  static async requestConfirmation({ actor, action, danger, breakdown, luck = 0, rollerState, targetGMId }) {
+  static async requestConfirmation({ actor, action, danger, breakdown, luck = 0, mastery = false, rollerState, targetGMId }) {
     const requestId = foundry.utils.randomID();
     this._pending[requestId] = { actor };
 
@@ -81,6 +81,7 @@ export class FURollSocket {
       danger,
       breakdown,
       luck,
+      mastery,
       rollerState,
       targetGMId
     });
@@ -100,7 +101,8 @@ export class FURollSocket {
       action: data.action,
       danger: data.danger,
       breakdown: data.breakdown,
-      luck: data.luck || 0
+      luck: data.luck || 0,
+      mastery: !!data.mastery
     });
   }
 
@@ -165,7 +167,7 @@ export class FURollSocket {
   }
 
   /** GM confirmed: ship the final (GM-modified) pool back to the player. */
-  static confirmFinalPool(data, { action, danger, breakdown }) {
+  static confirmFinalPool(data, { action, danger, breakdown, mastery = false }) {
     this._emit({
       type: "rollConfirmed",
       requestId: data.requestId,
@@ -174,6 +176,7 @@ export class FURollSocket {
       action,
       danger,
       breakdown,
+      mastery,
       // A Little Luck was declared by the player and is resolved on their client
       // when the roll executes; carry it through the GM round-trip unchanged.
       luck: data.luck || 0

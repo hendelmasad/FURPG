@@ -1988,64 +1988,6 @@
   text-align: center;
 }
 
-.fu-template-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding: 12px;
-  max-height: 420px;
-  overflow-y: auto;
-  background: var(--fu-parchment-mid);
-}
-
-.fu-template-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px;
-  background: var(--fu-parchment-light);
-  border: 1px solid var(--fu-brass-mid);
-  border-radius: 4px;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.fu-template-card:hover {
-  border-color: var(--fu-brass-bright);
-  box-shadow: 0 0 6px var(--fu-brass-mid);
-}
-
-.fu-template-card.selected {
-  border: 2px solid var(--fu-brass-bright);
-  box-shadow: 0 0 8px var(--fu-brass-mid);
-}
-
-.fu-template-card img {
-  width: 90px;
-  height: 90px;
-  object-fit: cover;
-  border: 1px solid var(--fu-brass-mid);
-  border-radius: 2px;
-}
-
-.fu-template-card .fu-template-name {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 11px;
-  color: var(--fu-ink);
-  text-align: center;
-  margin-top: 6px;
-  word-break: break-word;
-}
-
-.fu-template-empty {
-  grid-column: 1 / -1;
-  text-align: center;
-  font-style: italic;
-  color: var(--fu-muted);
-  padding: 24px;
-  font-size: 13px;
-}
-
 .fu-template-actions {
   display: flex;
   justify-content: center;
@@ -2469,4 +2411,39 @@
 
 .fu-post-btn i {
   font-size: 11px;
+}
+
+
+/* ROLL WITH MASTERY */
+.fu-mastery-dialog .fu-mastery-dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.fu-mastery-dialog .fu-mastery-die {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+  font-weight: bold;
+  border: 2px solid var(--fu-brass-mid);
+  border-radius: 6px;
+  background: var(--fu-parchment-light);
+  color: var(--fu-ink);
+  cursor: pointer;
+}
+
+.fu-mastery-dialog .fu-mastery-die:hover {
+  border-color: var(--fu-brass-bright);
+}
+
+.fu-mastery-dialog .fu-mastery-die.selected {
+  border-color: var(--fu-blood);
+  box-shadow: 0 0 8px var(--fu-blood);
+}
+
+.fu-die.rerolled {
+  outline: 2px dashed var(--fu-brass-bright);
+  outline-offset: 2px;
 }

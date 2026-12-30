@@ -162,13 +162,15 @@
     </div>
   </div>
 
-  {{!-- A LITTLE LUCK --}}
+  {{!-- ROLL WITH MASTERY --}}
   <div class="ar-section">
-    <p class="ar-section-title">{{localize "FU.AR.ALittleLuck"}}</p>
-    <p class="ar-section-hint">{{localize "FU.AR.ALittleLuckHint"}}</p>
-    <div class="ar-luck-field">
-      <span>Drama Points to spend</span>
-      <input type="number" data-ar="luck" value="{{luck}}" min="0" max="{{luckMax}}" step="1" />
+    <p class="ar-section-title">{{localize "FU.AR.Mastery"}}</p>
+    <p class="ar-section-hint">{{localize "FU.AR.MasteryHint"}}</p>
+    <div class="ar-row">
+      <label>
+        <input type="checkbox" data-ar="mastery" {{checked mastery}} />
+        {{localize "FU.AR.MasteryCheck"}}
+      </label>
     </div>
   </div>
 

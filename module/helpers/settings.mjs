@@ -93,17 +93,4 @@ export function registerSettings() {
     type: Number,
     default: 2
   });
-
-  game.settings.register("freeform-universal", "oracleMode", {
-    name: "FU.Settings.OracleMode.Name",
-    hint: "FU.Settings.OracleMode.Hint",
-    scope: "world",
-    config: true,
-    type: String,
-    choices: {
-      "four": "FU.Settings.OracleMode.Four",
-      "six": "FU.Settings.OracleMode.Six"
-    },
-    default: "six"
-  });
 }
