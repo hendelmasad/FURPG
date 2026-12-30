@@ -2466,3 +2466,97 @@
   gap: 6px;
   font-weight: 600;
 }
+
+/* ============================================================ */
+/*  1.1.2 — question field, resizable dialogs, Mastery highlight */
+/* ============================================================ */
+
+/* Question box in the Action Roller */
+.fu-action-roller .ar-question-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+/* Question line on the roll card (with the edit pencil) */
+.fu-roll-question {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--fu-ink, #2a1d12);
+}
+.fu-roll-question .fu-q-text { flex: 1 1 auto; }
+.fu-roll-question.fu-q-empty .fu-q-text { opacity: 0.5; font-size: 12px; }
+.fu-roll-question .fu-q-edit {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  line-height: 20px;
+  padding: 0;
+  font-size: 11px;
+  border: 1px solid var(--fu-brass-mid, #8B6914);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fu-brass-mid, #8B6914);
+  cursor: pointer;
+  opacity: 0.55;
+}
+.fu-roll-question .fu-q-edit:hover { opacity: 1; background: var(--fu-brass-mid, #8B6914); color: #f0e8c8; }
+
+/* Question shown under the "waiting for GM" notice */
+.fu-roll-waiting-question {
+  margin-top: 6px;
+  font-style: italic;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-align: center;
+  max-width: 320px;
+  opacity: 0.9;
+}
+
+/* Resizable popup dialogs: the content scrolls, the buttons stay put */
+.fu-resizable-dialog .window-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.fu-resizable-dialog .window-content > .dialog-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.fu-resizable-dialog .window-content > .dialog-buttons { flex: 0 0 auto; }
+
+/* Mastery: the chosen die has to be obvious. These rules carry their own colours,
+   because the Dialog has no .freeform-universal class and so no --fu-* variables. */
+.fu-mastery-dialog .fu-mastery-die {
+  position: relative;
+  border: 2px solid #8B6914;
+  background: #f4ecd0;
+  color: #2a1d12;
+  transition: transform 0.08s ease;
+}
+.fu-mastery-dialog .fu-mastery-die:hover { border-color: #C8922A; }
+.fu-mastery-dialog .fu-mastery-die.selected {
+  background: #6B2020;
+  border-color: #C8922A;
+  color: #f4ecd0;
+  box-shadow: 0 0 0 2px #C8922A, 0 0 10px 2px rgba(200, 146, 42, 0.75);
+  transform: scale(1.12);
+}
+.fu-mastery-dialog .fu-mastery-die.selected::after {
+  content: "\2713";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 12px;
+  border-radius: 50%;
+  background: #C8922A;
+  color: #2a1d12;
+}

@@ -126,7 +126,7 @@ export function promptALittleLuck({ actionValues, dangerValues, budget }) {
         bind();
       },
       close: () => resolve({ action: state.action, danger: state.danger, spent: state.spent })
-    });
+    }, { resizable: true, classes: ["fu-resizable-dialog"] });
     dlg.render(true);
   });
 }
@@ -178,7 +178,7 @@ export function promptMasteryReroll({ actionValues, dangerValues }) {
         });
       },
       close: () => finish(null)
-    }).render(true);
+    }, { resizable: true, classes: ["fu-resizable-dialog"] }).render(true);
   });
 }
 
@@ -217,7 +217,7 @@ export class FURollDialog extends Dialog {
         cancel: { label: game.i18n.localize("FU.Cancel") }
       },
       default: "roll"
-    }).render(true);
+    }, { resizable: true, classes: ["fu-resizable-dialog"] }).render(true);
   }
 
   /**
@@ -232,7 +232,7 @@ export class FURollDialog extends Dialog {
     }
   }
 
-  static async execute({ actor = null, action = 1, danger = 0, flavor = "", breakdown = null, mastery = false }) {
+  static async execute({ actor = null, action = 1, danger = 0, flavor = "", breakdown = null, mastery = false, question = "" }) {
     // Two separate Roll objects so Dice So Nice can colour Action vs Danger dice distinctly.
     const actionRoll = new Roll(`${action}d6`);
     await actionRoll.evaluate({ async: true });
@@ -309,6 +309,7 @@ export class FURollDialog extends Dialog {
 
     const rendered = await renderTemplate("systems/freeform-universal/templates/chat/roll-result.hbs", {
       flavor,
+      question,
       actorName: actor?.name || "",
       actionRolls,
       dangerRolls,
@@ -355,9 +356,13 @@ export class FURollDialog extends Dialog {
     // Store raw roll data in flags so post-roll buttons can re-run or apply luck
     const rollFlags = {
       actorId: actor?.id ?? null,
+      // Full UUID so an unlinked token's own copy of the actor is found again later
+      // (actorId alone would resolve to the world actor, a different document).
+      actorUuid: actor?.uuid ?? null,
       action,
       danger,
       flavor,
+      question,
       breakdown: fullBreakdown.length ? fullBreakdown : null,
       // Raw (pre-cancellation) results so A Little Luck can nudge them
       actionResults,

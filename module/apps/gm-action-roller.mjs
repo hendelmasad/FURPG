@@ -45,6 +45,8 @@ export class GMActionRoller extends ActionRoller {
    * mis-assign selections.
    */
   _prePopulateFromRequest(requestData) {
+    // The player's question travels with the request; the GM may reword it.
+    if (typeof requestData?.question === "string") this.state.question = requestData.question;
     const rs = requestData?.rollerState;
     if (!rs) return;
 
@@ -122,7 +124,7 @@ export class GMActionRoller extends ActionRoller {
     const { action, danger } = this._computePool();
     const breakdown = this._buildBreakdown();
     this._resolved = true;
-    FURollSocket.confirmFinalPool(this._requestData, { action, danger, breakdown, mastery: this.state.mastery });
+    FURollSocket.confirmFinalPool(this._requestData, { action, danger, breakdown, mastery: this.state.mastery, question: this._cleanQuestion() });
     await this.close();
   }
 

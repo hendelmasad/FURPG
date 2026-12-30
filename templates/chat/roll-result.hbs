@@ -1,6 +1,10 @@
 <div class="fu-roll-card">
   {{#if flavor}}<div class="fu-roll-flavor">{{flavor}}</div>{{/if}}
   {{#if actorName}}<div class="fu-roll-actor">{{actorName}}</div>{{/if}}
+  <div class="fu-roll-question{{#unless question}} fu-q-empty{{/unless}}">
+    <span class="fu-q-text">{{#if question}}&ldquo;{{question}}&rdquo;{{else}}{{localize "FU.AR.NoQuestion"}}{{/if}}</span>
+    <button type="button" class="fu-q-edit" title="{{localize "FU.AR.EditQuestion"}}"><i class="fas fa-pencil"></i></button>
+  </div>
 
   {{#if breakdown}}
     <div class="fu-roll-breakdown">

@@ -30,6 +30,12 @@ globalThis.FU = {
  */
 Hooks.on("preCreateActor", (doc, data, options, userId) => {
   if (data.type !== "character") return true;
+  // Player characters link their token to the actor by default, so Hits, Drama Points
+  // and the rest stay in step between the sheet and the token. (An explicit choice in
+  // the incoming data, and compendium entries, are left alone.)
+  if (!doc.pack && data.prototypeToken?.actorLink === undefined) {
+    doc.updateSource({ "prototypeToken.actorLink": true });
+  }
   if (options._fromTemplate || options._isBlank) return true;
   if (doc.pack) return true;
   // Skip dialog when dragging from a compendium (actor already has data)
@@ -54,6 +60,16 @@ Hooks.on("preCreateActor", (doc, data, options, userId) => {
  *              The original card's buttons are hidden after use so you can't
  *              luck the same roll twice.
  */
+/** Find the actor a roll was made for. Prefers the UUID so an unlinked token's own
+ *  actor (and its Drama Points) is used, not the world actor of the same id. */
+function fuActorFromRollFlags(flags) {
+  let actor = null;
+  if (flags?.actorUuid) {
+    try { actor = fromUuidSync(flags.actorUuid); } catch (e) { actor = null; }
+  }
+  return actor ?? (flags?.actorId ? game.actors.get(flags.actorId) : null);
+}
+
 Hooks.on("renderChatMessage", (message, html, _data) => {
   const flags = message.flags?.["freeform-universal"];
   if (!flags || typeof flags.action !== "number") return;
@@ -62,13 +78,40 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
   const canInteract = game.user.isGM || message.isAuthor;
   if (!canInteract) {
     html.find(".fu-post-roll-actions").hide();
+    html.find(".fu-q-edit").hide();
     return;
   }
 
+  // Edit the question line (GM or the roller). Only the wording changes: the dice,
+  // the outcome and the breakdown are never touched.
+  html.find(".fu-q-edit").on("click", async () => {
+    const current = String(message.flags?.["freeform-universal"]?.question ?? "");
+    const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const result = await foundry.applications.api.DialogV2.prompt({
+      window: { title: game.i18n.localize("FU.AR.EditQuestion") },
+      content: `<div class="form-group"><input type="text" name="question" maxlength="200" value="${escAttr(current)}" autofocus></div>`,
+      ok: {
+        label: game.i18n.localize("FU.Confirm"),
+        callback: (_ev, button) => button.form.elements.question.value
+      },
+      rejectClose: false
+    });
+    if (result === null || result === undefined) return;
+    const q = String(result).trim().slice(0, 200);
+    const doc = new DOMParser().parseFromString(message.content, "text/html");
+    let line = doc.querySelector(".fu-roll-question");
+    if (!line) return;
+    line.querySelector(".fu-q-text").textContent = q ? `\u201C${q}\u201D` : game.i18n.localize("FU.AR.NoQuestion");
+    line.classList.toggle("fu-q-empty", !q);
+    await message.update({
+      content: doc.body.innerHTML,
+      "flags.freeform-universal.question": q
+    });
+  });
+
   // Do-over button
   html.find(".fu-doover-btn").on("click", async () => {
-    const actorId = flags.actorId;
-    const actor = actorId ? game.actors.get(actorId) : null;
+    const actor = fuActorFromRollFlags(flags);
 
     // Spend 1 Drama Point
     if (actor) {
@@ -90,6 +133,7 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
       action: flags.action,
       danger: flags.danger,
       flavor: flags.flavor || "",
+      question: flags.question || "",
       breakdown: flags.breakdown || null,
       mastery: !!flags.mastery
     });
@@ -97,8 +141,7 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
 
   // A Little Luck button
   html.find(".fu-luck-btn-card").on("click", async () => {
-    const actorId = flags.actorId;
-    const actor = actorId ? game.actors.get(actorId) : null;
+    const actor = fuActorFromRollFlags(flags);
 
     const drama = actor ? (Number(actor.system?.dramaPoints?.value) || 0) : 0;
     if (drama < 1) {
@@ -147,6 +190,7 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
 
     const rendered = await renderTemplate("systems/freeform-universal/templates/chat/roll-result.hbs", {
       flavor: flags.flavor || "",
+      question: flags.question || "",
       actorName: actor?.name || "",
       actionRolls,
       dangerRolls,
@@ -164,9 +208,11 @@ Hooks.on("renderChatMessage", (message, html, _data) => {
 
     const rollFlags = {
       actorId: actor?.id ?? null,
+      actorUuid: actor?.uuid ?? flags.actorUuid ?? null,
       action: flags.action,
       danger: flags.danger,
       flavor: flags.flavor || "",
+      question: flags.question || "",
       breakdown: fullBreakdown,
       actionResults,
       dangerResults,

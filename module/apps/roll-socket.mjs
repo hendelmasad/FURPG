@@ -44,6 +44,11 @@ export class FURollSocket {
         this.openGMReview(data);
         break;
 
+      case "openRoller":
+        if (game.user.id !== data.userId) return;
+        this._onOpenRoller(data);
+        break;
+
       case "rollConfirmed":
         if (game.user.id !== data.userId) return;
         this._onRollConfirmed(data);
@@ -64,11 +69,11 @@ export class FURollSocket {
    * Send a built pool to a GM for confirmation and show the waiting indicator.
    * Called from ActionRoller._executeRoll() once a target GM has been resolved.
    */
-  static async requestConfirmation({ actor, action, danger, breakdown, luck = 0, mastery = false, rollerState, targetGMId }) {
+  static async requestConfirmation({ actor, action, danger, breakdown, luck = 0, mastery = false, question = "", rollerState, targetGMId }) {
     const requestId = foundry.utils.randomID();
     this._pending[requestId] = { actor };
 
-    this.showWaiting(requestId);
+    this.showWaiting(requestId, question);
 
     this._emit({
       type: "requestRollConfirmation",
@@ -82,6 +87,7 @@ export class FURollSocket {
       breakdown,
       luck,
       mastery,
+      question,
       rollerState,
       targetGMId
     });
@@ -102,8 +108,21 @@ export class FURollSocket {
       danger: data.danger,
       breakdown: data.breakdown,
       luck: data.luck || 0,
-      mastery: !!data.mastery
+      mastery: !!data.mastery,
+      question: data.question || ""
     });
+  }
+
+  /**
+   * The GM asked this client to open the Action Roller for one of this user's
+   * characters (see macros/fu-gm-prompt-roll.js).
+   */
+  static async _onOpenRoller(data) {
+    const actor = data.actorId ? game.actors.get(data.actorId) : null;
+    if (!actor || !actor.isOwner) return;
+    const { ActionRoller } = await import("./action-roller.mjs");
+    new ActionRoller(actor).render(true);
+    ui.notifications.info(game.i18n.format("FU.AR.GMOpenedRoller", { name: actor.name }));
   }
 
   /** GM cancelled the roll — update the waiting indicator then let it fade. */
@@ -116,7 +135,7 @@ export class FURollSocket {
   /*  Player waiting indicator                    */
   /* -------------------------------------------- */
 
-  static showWaiting(requestId) {
+  static showWaiting(requestId, question = "") {
     const existing = document.getElementById("fu-roll-waiting");
     if (existing) existing.remove();
 
@@ -129,7 +148,11 @@ export class FURollSocket {
         <i class="fas fa-hourglass-half fu-roll-waiting-icon"></i>
         <span>${game.i18n.localize("FU.AR.WaitingForGM")}</span>
       </div>
+      ${question ? `<div class="fu-roll-waiting-question"></div>` : ""}
     `;
+    // Set via textContent so a question can never inject markup.
+    const qEl = el.querySelector(".fu-roll-waiting-question");
+    if (qEl) qEl.textContent = `\u201C${question}\u201D`;
     document.body.appendChild(el);
   }
 
@@ -167,7 +190,7 @@ export class FURollSocket {
   }
 
   /** GM confirmed: ship the final (GM-modified) pool back to the player. */
-  static confirmFinalPool(data, { action, danger, breakdown, mastery = false }) {
+  static confirmFinalPool(data, { action, danger, breakdown, mastery = false, question = "" }) {
     this._emit({
       type: "rollConfirmed",
       requestId: data.requestId,
@@ -177,6 +200,7 @@ export class FURollSocket {
       danger,
       breakdown,
       mastery,
+      question,
       // A Little Luck was declared by the player and is resolved on their client
       // when the roll executes; carry it through the GM round-trip unchanged.
       luck: data.luck || 0

@@ -62,7 +62,8 @@ export class ActionRoller extends Application {
       danger: 0,
       favorable: 0,
       dramaSpent: 0,
-      mastery: false
+      mastery: false,
+      question: game.i18n.localize("FU.AR.DefaultQuestion")
     };
   }
 
@@ -120,6 +121,7 @@ export class ActionRoller extends Application {
       danger: this.state.danger,
       favorable: this.state.favorable,
       mastery: this.state.mastery,
+      question: this.state.question,
       actionCount: pool.action,
       dangerCount: pool.danger,
       dramaCurrent: drama,
@@ -171,6 +173,7 @@ export class ActionRoller extends Application {
     html.find("[data-ar='danger-mod']").on("input change", ev => this._onModChange(ev, "danger", html));
     html.find("[data-ar='favorable-mod']").on("input change", ev => this._onModChange(ev, "favorable", html));
     html.find("[data-ar='mastery']").on("change", ev => { this.state.mastery = ev.currentTarget.checked; });
+    html.find("[data-ar='question']").on("input change", ev => { this.state.question = ev.currentTarget.value; });
     html.find("[data-ar='roll']").on("click", () => this._executeRoll());
   }
 
@@ -322,6 +325,11 @@ export class ActionRoller extends Application {
     return breakdown;
   }
 
+  /** The question text as it will travel with the roll (trimmed, capped). */
+  _cleanQuestion() {
+    return String(this.state.question ?? "").trim().slice(0, 200);
+  }
+
   async _executeRoll() {
     const { action, danger } = this._computePool();
     const breakdown = this._buildBreakdown();
@@ -330,7 +338,7 @@ export class ActionRoller extends Application {
     if (game.user.isGM) {
       this._rollExecuted = true;
       await this.close();
-      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery });
+      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery, question: this._cleanQuestion() });
       return;
     }
 
@@ -342,7 +350,7 @@ export class ActionRoller extends Application {
       ui.notifications.warn(game.i18n.localize("FU.AR.NoGMOnline"));
       this._rollExecuted = true;
       await this.close();
-      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery });
+      await FURollDialog.execute({ actor: this.actor, action, danger, breakdown, mastery: this.state.mastery, question: this._cleanQuestion() });
       return;
     }
 
@@ -356,6 +364,7 @@ export class ActionRoller extends Application {
       danger,
       breakdown,
       mastery: this.state.mastery,
+      question: this._cleanQuestion(),
       // Full selection state so the GM review window can pre-populate.
       rollerState: foundry.utils.deepClone(this.state),
       targetGMId: activeGM.id

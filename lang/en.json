@@ -222,5 +222,11 @@
   "FU.Mastery.Reroll": "Re-roll selected die",
   "FU.Mastery.Keep": "Keep as rolled",
   "FU.Mastery.Label": "Mastery",
-  "FU.Mastery.Line": "Re-rolled a {from}, kept {to}"
+  "FU.Mastery.Line": "Re-rolled a {from}, kept {to}",
+  "FU.AR.DefaultQuestion": "Do I get what I want?",
+  "FU.AR.QuestionLabel": "Your Question",
+  "FU.AR.QuestionHint": "Ask a closed (yes or no) question for the dice to answer.",
+  "FU.AR.EditQuestion": "Edit question",
+  "FU.AR.NoQuestion": "(no question)",
+  "FU.AR.GMOpenedRoller": "The GM opened the Action Roller for {name}."
 }

@@ -171,7 +171,7 @@ function fuWizDialog({ title, content, buttons, default: defaultBtn = "next", wi
       buttons: resolvedButtons,
       default: defaultBtn,
       close: () => resolve(null),
-    }, { width }).render(true);
+    }, { width, resizable: true, classes: ["fu-resizable-dialog"] }).render(true);
   });
 }
 
@@ -783,7 +783,7 @@ async function fuRunCharacterWizard() {
           html.find("#fw-grit, #fw-spirit, #fw-cred").on("input", updateBudget);
           updateBudget();
         },
-      }, { width: opts.width ?? 480 });
+      }, { width: opts.width ?? 480, resizable: true, classes: ["fu-resizable-dialog"] });
       dlg.render(true);
     });
   };

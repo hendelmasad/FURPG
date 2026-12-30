@@ -1,5 +1,12 @@
 <div class="fu-action-roller">
 
+  {{!-- QUESTION --}}
+  <div class="ar-section ar-question">
+    <p class="ar-section-title">{{localize "FU.AR.QuestionLabel"}}</p>
+    <p class="ar-section-hint">{{localize "FU.AR.QuestionHint"}}</p>
+    <input type="text" class="ar-question-input" data-ar="question" value="{{question}}" maxlength="200" />
+  </div>
+
   {{!-- TRADEMARKS --}}
   <div class="ar-section">
     <p class="ar-section-title">{{localize "FU.AR.TrademarksLabel"}}</p>
