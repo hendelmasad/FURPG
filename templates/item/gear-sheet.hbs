@@ -11,6 +11,13 @@
   </header>
 
   <section class="sheet-body">
+    <div class="fu-block fu-basic-toggle">
+      <label class="fu-basic-label">
+        <input type="checkbox" name="system.basic" {{checked system.basic}} />
+        <span>{{localize "FU.IsBasicGear"}}</span>
+      </label>
+      <p class="fu-gear-hint">{{localize "FU.IsBasicGearHint"}}</p>
+    </div>
     <div class="fu-block">
       <header>
         <h2>{{localize "FU.GearTags"}}</h2>

@@ -2447,3 +2447,22 @@
   outline: 2px dashed var(--fu-brass-bright);
   outline-offset: 2px;
 }
+
+/* BASIC GEAR (permission only) */
+.fu-gear-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.fu-basic-row .fu-gear-head {
+  min-height: 28px;
+}
+
+.fu-basic-toggle .fu-basic-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}

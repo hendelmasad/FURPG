@@ -76,7 +76,8 @@
     "gear": {
   	"description": "",
   	"tags": [],
-  	"cost": 0
+  	"cost": 0,
+  	"basic": false
 }
   }
 }

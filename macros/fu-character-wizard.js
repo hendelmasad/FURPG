@@ -123,6 +123,38 @@ function fuWizSuggestedAdvantages(tm) {
   }).filter(a => a.name);
 }
 
+/** Pull "Starting Gear" / "Suggested Assets" lists out of Trademark memo HTML.
+ *  Plain names become basic gear (permission only). Entries written with bracketed
+ *  tags, like <strong>Rope</strong> <em>[Long]</em>, become special Assets with those tags. */
+function fuWizSuggestedGear(...tms) {
+  const out = [];
+  for (const tm of tms) {
+    if (!tm?.memo) continue;
+    const doc = new DOMParser().parseFromString(tm.memo, "text/html");
+    for (const label of doc.querySelectorAll("p, h1, h2, h3, h4, h5, h6")) {
+      if (!/^\s*(starting\s+(gear|assets)|suggested\s+(gear|assets))\b/i.test(label.textContent)) continue;
+      const ul = label.nextElementSibling;
+      if (ul?.tagName !== "UL") continue;
+      for (const li of ul.querySelectorAll(":scope > li")) {
+        const em = li.querySelector("em");
+        const tags = (em ? em.textContent.trim().replace(/^\[|\]$/g, "") : "")
+          .split(",").map(t => t.trim()).filter(Boolean);
+        const strong = li.querySelector("strong");
+        let name;
+        if (strong) name = strong.textContent.trim();
+        else {
+          const c = li.cloneNode(true);
+          c.querySelector("em")?.remove();
+          name = c.textContent.trim();
+        }
+        if (!name || out.some(g => g.name.toLowerCase() === name.toLowerCase())) continue;
+        out.push({ name, tags, basic: tags.length === 0, from: tm.name });
+      }
+    }
+  }
+  return out;
+}
+
 /** Simple promise-based Dialog wrapper. Returns null if cancelled. */
 function fuWizDialog({ title, content, buttons, default: defaultBtn = "next", width = 480 }) {
   return new Promise((resolve) => {
@@ -150,7 +182,7 @@ async function fuWizStepNameStats(state) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>Create Your Character</h2>
-      <div class="step-label">Step 1 of 7 — Name &amp; Stats</div>
+      <div class="step-label">Step 1 of 8 — Name &amp; Stats</div>
 
       <div class="field-label">Character Name</div>
       <input type="text" id="fw-name" placeholder="Enter a name…" value="${state.name ?? ""}" style="margin-bottom:12px;">
@@ -232,7 +264,7 @@ async function fuWizStepTrademark(state, trademarks, stepNum, tmKey, label) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>${label}</h2>
-      <div class="step-label">Step ${stepNum} of 7</div>
+      <div class="step-label">Step ${stepNum} of 8</div>
 
       <div class="source-toggle">
         <button type="button" id="fw-pick-btn" class="${mode === "pick" ? "active" : ""}">📖 Choose from Compendium</button>
@@ -311,7 +343,7 @@ async function fuWizStepEdges(state, stepNum, tmKey, edgesKey, label) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>${label}</h2>
-      <div class="step-label">Step ${stepNum} of 7 — Edges for <em>${tm.name}</em></div>
+      <div class="step-label">Step ${stepNum} of 8 — Edges for <em>${tm.name}</em></div>
       <div class="field-hint">Select the edges that define this trademark for your character. You may also add custom edges below.</div>
 
       ${established.length ? `
@@ -361,7 +393,7 @@ async function fuWizStepFlaw(state, flaws) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>Your Flaw</h2>
-      <div class="step-label">Step 5 of 7</div>
+      <div class="step-label">Step 5 of 8</div>
       <div class="field-hint">Every character has one flaw — a weakness, vice, or blind spot that makes them human.</div>
 
       <div class="source-toggle">
@@ -431,7 +463,7 @@ async function fuWizStepDrive(state) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>Your Drive</h2>
-      <div class="step-label">Step 6 of 7</div>
+      <div class="step-label">Step 6 of 8</div>
       <div class="field-hint">What compels your character forward? A Drive is a short phrase capturing your character's core motivation — what they fight for, seek, or protect.</div>
       <div class="field-label">Drive</div>
       <input type="text" id="fw-drive" placeholder="e.g. Protect the Innocent, Prove My Worth, Find My Lost Sister" value="${state.drive ?? ""}">
@@ -467,7 +499,7 @@ async function fuWizStepAdvantages(state) {
     ${WIZARD_CSS}
     <div class="fu-wiz">
       <h2>Advantages</h2>
-      <div class="step-label">Step 7 of 7</div>
+      <div class="step-label">Step 7 of 8</div>
       <div class="field-hint">Advantages are specific techniques, contacts, assets, or trained abilities that complement your Trademarks. Enter them comma-separated. You can skip this if you prefer to add them later.</div>
       <div class="field-label">Advantages (comma-separated)</div>
       <input type="text" id="fw-advantages" placeholder="e.g. Underworld Contacts, Safecracker, Calming Presence" value="${existing}">
@@ -636,6 +668,21 @@ async function fuWizCreateCharacter(state) {
     });
   }
 
+  // Starting gear: plain names are basic gear (permission only, hidden from the roller);
+  // entries with Tags are special Assets that can add Action or Danger Dice.
+  for (const g of (state.gear ?? [])) {
+    itemsToCreate.push({
+      name: g.name,
+      type: "gear",
+      system: {
+        description: "",
+        cost: 0,
+        basic: !!g.basic,
+        tags: (g.tags ?? []).map(t => ({ id: foundry.utils.randomID(), name: t })),
+      },
+    });
+  }
+
   if (itemsToCreate.length) {
     await actor.createEmbeddedDocuments("Item", itemsToCreate);
   }
@@ -757,7 +804,7 @@ async function fuRunCharacterWizard() {
             ${WIZARD_CSS}
             <div class="fu-wiz">
               <h2>Create Your Character</h2>
-              <div class="step-label">Step 1 of 7 — Name &amp; Stats</div>
+              <div class="step-label">Step 1 of 8 — Name &amp; Stats</div>
               <div class="field-label">Character Name</div>
               <input type="text" id="fw-name" placeholder="Enter a name…" value="${state.name ?? ""}" style="margin-bottom:12px;">
               <h3>Stats — 9-Point Budget</h3>
@@ -799,7 +846,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>First Trademark</h2>
-            <div class="step-label">Step 2 of 7 — Your defining identity</div>
+            <div class="step-label">Step 2 of 8 — Your defining identity</div>
             <div class="source-toggle">
               <button type="button" id="fw-pick-btn" class="${state.tm1?.custom ? "" : "active"}">📖 Choose from Compendium</button>
               <button type="button" id="fw-write-btn" class="${state.tm1?.custom ? "active" : ""}">✏️ Write Your Own</button>
@@ -851,7 +898,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Trademark Edges</h2>
-            <div class="step-label">Step 3 of 7 — Edges for <em>${tm.name}</em></div>
+            <div class="step-label">Step 3 of 8 — Edges for <em>${tm.name}</em></div>
             <div class="field-hint">Select the edges that define this trademark for your character.</div>
             ${established.length ? `
               <div class="field-label">Established Edges</div>
@@ -884,7 +931,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Second Trademark</h2>
-            <div class="step-label">Step 4 of 7 — Optional</div>
+            <div class="step-label">Step 4 of 8 — Optional</div>
             <div class="field-hint">Most characters have one trademark. A second trademark costs 1 Drama Point at game start and is reserved for richly multi-faceted characters.</div>
             <div class="info">Your first trademark: <strong>${state.tm1.name}</strong></div>
             <div class="source-toggle" style="margin-top:12px;">
@@ -941,7 +988,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Second Trademark Edges</h2>
-            <div class="step-label">Step 4b of 7 — Edges for <em>${tm.name}</em></div>
+            <div class="step-label">Step 4b of 8 — Edges for <em>${tm.name}</em></div>
             ${established.length ? `
               <div class="field-label">Established Edges</div>
               <div class="edge-list">
@@ -972,7 +1019,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Your Flaw</h2>
-            <div class="step-label">Step 5 of 7</div>
+            <div class="step-label">Step 5 of 8</div>
             <div class="field-hint">Every character has one flaw — a weakness, vice, or blind spot that makes them human.</div>
             <div class="source-toggle">
               <button type="button" id="fw-pick-btn" class="${state.flaw?.custom ? "" : "active"}">📖 Choose from Compendium</button>
@@ -1015,7 +1062,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Your Drive</h2>
-            <div class="step-label">Step 6 of 7</div>
+            <div class="step-label">Step 6 of 8</div>
             <div class="field-hint">What compels your character forward? A Drive is a short phrase capturing your character's core motivation.</div>
             <div class="field-label">Drive</div>
             <input type="text" id="fw-drive" placeholder="e.g. Protect the Innocent, Prove My Worth, Find My Lost Sister" value="${state.drive ?? ""}">
@@ -1050,7 +1097,7 @@ async function fuRunCharacterWizard() {
           title: "FU Character Wizard",
           content: `${WIZARD_CSS}<div class="fu-wiz">
             <h2>Advantages</h2>
-            <div class="step-label">Step 7 of 7</div>
+            <div class="step-label">Step 7 of 8</div>
             <div class="field-hint">Tick any you like, and/or write your own below (comma-separated). Skip if preferred.</div>
             ${suggHtml}
             <div class="field-label">${sugg.length ? "Or write your own" : "Advantages"}</div>
@@ -1058,7 +1105,7 @@ async function fuRunCharacterWizard() {
           </div>`,
           buttons: {
             back: { label: "← Back", callback: () => "back" },
-            next: { label: "Review →", callback: (html) => {
+            next: { label: "Next →", callback: (html) => {
               const names = [];
               html.find(".fw-adv-pick:checked").each(function () {
                 const a = sugg[Number($(this).data("i"))];
@@ -1076,7 +1123,50 @@ async function fuRunCharacterWizard() {
         history.push({ ...state }); state = { ...state, advantages: r, advDescs: picked }; step = 8; break;
       }
 
-      case 8: { // Review
+      case 8: { // Starting gear
+        const esc = t => String(t ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+        const sugg = fuWizSuggestedGear(state.tm1, state.tm2);
+        const have = state.gear ? state.gear.map(g => g.name) : null;   // null = first visit
+        const extra = (have ?? []).filter(n => !sugg.some(g => g.name === n));
+        const suggHtml = sugg.length ? `
+            <div class="field-label">Starting gear from your Trademarks</div>
+            <div class="tm-list" style="max-height:230px;overflow:auto;">
+              ${sugg.map((g, i) => `<label class="tm-item" style="display:block;cursor:pointer;">
+                <input type="checkbox" class="fw-gear-pick" data-i="${i}" ${(have === null || have.includes(g.name)) ? "checked" : ""}>
+                <strong>${esc(g.name)}</strong> <span style="font-size:0.75em;color:#666;">(${esc(g.from)})</span>
+                ${g.tags.length ? `<div class="tm-edges">Asset &mdash; Tags: ${esc(g.tags.join(", "))}</div>` : ""}
+              </label>`).join("")}
+            </div>` : "";
+        const r = await fuWizInteractiveDialog({
+          title: "FU Character Wizard",
+          content: `${WIZARD_CSS}<div class="fu-wiz">
+            <h2>Starting Gear</h2>
+            <div class="step-label">Step 8 of 8</div>
+            <div class="field-hint">Ordinary gear just grants permission (rope lets you climb). Anything with Tags becomes a special Asset. Untick what you don't want, or skip.</div>
+            ${suggHtml}
+            <div class="field-label">${sugg.length ? "Or add your own" : "Gear"} (comma-separated)</div>
+            <input type="text" id="fw-gear" placeholder="e.g. Rope, Lantern, Lockpicks" value="${esc(extra.join(", "))}">
+          </div>`,
+          buttons: {
+            back: { label: "← Back", callback: () => "back" },
+            next: { label: "Review →", callback: (html) => {
+              const items = [];
+              html.find(".fw-gear-pick:checked").each(function () {
+                const g = sugg[Number($(this).data("i"))];
+                items.push({ name: g.name, tags: g.tags, basic: g.basic });
+              });
+              for (const n of html.find("#fw-gear").val().split(",").map(a=>a.trim()).filter(Boolean))
+                if (!items.some(g => g.name.toLowerCase() === n.toLowerCase())) items.push({ name: n, tags: [], basic: true });
+              return items;
+            } },
+          },
+        });
+        if (r === null || r === undefined) return;
+        if (r === "back") { state = history.pop() ?? state; step = 7; break; }
+        history.push({ ...state }); state = { ...state, gear: r }; step = 9; break;
+      }
+
+      case 9: { // Review
         const tm2note = state.tm2 ? `<div class="info" style="margin-top:4px;">⚡ Second trademark costs 1 Drama Point at game start.</div>` : "";
         const r = await fuWizInteractiveDialog({
           title: "FU Character Wizard — Review",
@@ -1116,6 +1206,10 @@ async function fuRunCharacterWizard() {
               <div class="rv-label">Advantages</div>
               <div class="rv-tags">${state.advantages.map(a=>`<span class="rv-tag">${a}</span>`).join("")}</div>
             </div>` : ""}
+            ${state.gear?.length ? `<div class="review-section">
+              <div class="rv-label">Gear</div>
+              <div class="rv-tags">${state.gear.map(g=>`<span class="rv-tag">${g.name}${g.tags?.length ? " ✦" : ""}</span>`).join("")}</div>
+            </div>` : ""}
           </div>`,
           buttons: {
             back:   { label: "← Back",   callback: () => "back" },
@@ -1125,7 +1219,7 @@ async function fuRunCharacterWizard() {
           width: 500,
         });
         if (!r) return;
-        if (r === "back") { state = history.pop() ?? state; step = 7; break; }
+        if (r === "back") { state = history.pop() ?? state; step = 8; break; }
         if (r === "create") {
           // Create!
           const actor = await fuWizCreateCharacter(state);
@@ -1144,6 +1238,7 @@ async function fuRunCharacterWizard() {
                 <strong>Flaw:</strong> ${state.flaw?.name ?? "—"}<br>
                 <strong>Drive:</strong> ${state.drive ?? "—"}
                 ${state.advantages?.length ? `<br><strong>Advantages:</strong> ${advStr}` : ""}
+                ${state.gear?.length ? `<br><strong>Gear:</strong> ${state.gear.map(g => g.name).join(", ")}` : ""}
               </div>`,
               speaker: { alias: "FU Character Wizard" },
             });

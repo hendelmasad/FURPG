@@ -41,7 +41,7 @@ export class ActionRoller extends Application {
         .filter(i => i.type === "flaw")
         .map(i => ({ id: i.id, name: i.name || "", checked: false })),
       gear: items
-        .filter(i => i.type === "gear")
+        .filter(i => i.type === "gear" && !i.system?.basic)
         .map(i => ({
           id: i.id,
           name: i.name || "",

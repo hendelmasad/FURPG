@@ -42,7 +42,12 @@ export class FUCharacterSheet extends foundry.appv1.sheets.ActorSheet {
       .map(i => ({ id: i.id, name: i.name, damage: i.system.damage || 1 }));
     context.conditions = this.actor.items.filter(i => i.type === "condition")
       .map(i => ({ id: i.id, name: i.name }));
-    context.gear       = this.actor.items.filter(i => i.type === "gear")
+    const gearItems    = this.actor.items.filter(i => i.type === "gear");
+    // Basic gear only grants permission (a rope lets you climb); it adds no dice and
+    // never appears in the roller. Everything else is a special Asset with Tags.
+    context.basicGear  = gearItems.filter(i => i.system?.basic)
+      .map(i => ({ id: i.id, name: i.name }));
+    context.gear       = gearItems.filter(i => !i.system?.basic)
       .map(i => ({ id: i.id, name: i.name, system: i.system, tags: normalizeGearTags(i.system?.tags) }));
 
     context.trademarkLimit = this._maxTrademarks();
@@ -123,6 +128,7 @@ export class FUCharacterSheet extends foundry.appv1.sheets.ActorSheet {
     html.find("[data-action='injury-damage-set']").on("click", ev => this._onInjuryDamageSet(ev));
 
     html.find("[data-action='gear-create']").on("click", () => this._createGear());
+    html.find("[data-action='gear-create-basic']").on("click", () => this._createGear(true));
     html.find("[data-action='gear-edit']").on("click", ev => this._editGear(ev));
     html.find("[data-action='gear-delete']").on("click", ev => this._deleteGear(ev));
     html.find("[data-action='gear-tag-add']").on("click", ev => this._addGearTag(ev));
@@ -323,10 +329,12 @@ export class FUCharacterSheet extends foundry.appv1.sheets.ActorSheet {
 
   /* ---- Gear ---- */
 
-  async _createGear() {
+  async _createGear(basic = false) {
     const ItemCls = foundry.documents?.Item ?? Item;
     const item = await ItemCls.create(
-      { name: game.i18n.localize("FU.NewGear"), type: "gear" },
+      basic
+        ? { name: game.i18n.localize("FU.NewBasicGear"), type: "gear", system: { basic: true } }
+        : { name: game.i18n.localize("FU.NewGear"), type: "gear" },
       { parent: this.actor }
     );
     item?.sheet?.render(true);
